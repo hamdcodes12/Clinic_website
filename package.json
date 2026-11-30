@@ -1,0 +1,48 @@
+{
+  "name": "ms-physio-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch server/index.ts",
+    "build": "tsc --noEmit && vite build",
+    "start": "tsx server/index.ts --production",
+    "test": "tsx --test tests/*.test.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "db:check": "tsx scripts/check-database.ts",
+    "db:migrate:local-content": "tsx scripts/migrate-local-content.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "@tailwindcss/vite": "^4.1.0",
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.2.0",
+    "framer-motion": "^12.23.0",
+    "helmet": "^8.1.0",
+    "lucide-react": "^0.468.0",
+    "nodemailer": "^10.6.1",
+    "pg": "^8.16.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.9.0",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.1.0",
+    "three": "^0.187.0",
+    "tsx": "^4.23.15",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^7.0.0",
+    "@types/pg": "^8.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.0",
+    "vite": "^6.4.0"
+  }
+}

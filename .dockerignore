@@ -1,0 +1,9 @@
+node_modules
+dist
+.data
+.env
+.git
+assets/originals
+public/images/*-original.png
+public/images/uploads
+test-results
