@@ -2470,6 +2470,18 @@ textarea {
   font-size: 10px;
   margin-top: 20px;
 }
+.confirmation-card > .confirmation-document-actions {
+  flex-direction: row;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.confirmation-document-actions .text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 0;
+}
 .confirmation-actions {
   display: flex;
   align-items: center;

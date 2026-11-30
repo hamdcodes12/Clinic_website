@@ -73,6 +73,7 @@ test('private endpoints deny anonymous access', async () => {
 test('local setup creates one admin and cannot be repeated', async () => {
   let r = await request('/api/auth/setup', 'POST', {
     email: 'test@example.com',
+    username: 'testadmin',
     password: 'integration-test-password-2026',
   });
   assert.equal(r.response.status, 201);
@@ -84,10 +85,11 @@ test('local setup creates one admin and cannot be repeated', async () => {
 });
 test('login uses HTTP-only SameSite cookies and CSRF protection', async () => {
   const r = await request('/api/auth/login', 'POST', {
-    email: 'test@example.com',
+    username: 'testadmin',
     password: 'integration-test-password-2026',
   });
   assert.equal(r.response.status, 200);
+  assert.equal(r.data.username, 'testadmin');
   const header = r.response.headers.get('set-cookie')!;
   assert.match(header, /HttpOnly/);
   assert.match(header, /SameSite=Strict/);
@@ -101,6 +103,14 @@ test('login uses HTTP-only SameSite cookies and CSRF protection', async () => {
     { cookie },
   );
   assert.equal(denied.response.status, 403);
+  const session = await request('/api/auth/session', 'GET', undefined, true);
+  assert.equal(session.data.username, 'testadmin');
+});
+test('existing email sign-in remains available', async () => {
+  const result = await request('/api/auth/login', 'POST', {
+    email: 'test@example.com', password: 'integration-test-password-2026',
+  });
+  assert.equal(result.response.status, 200);
 });
 test('admin uploads are optimized and served from the database', async () => {
   const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#666666' } })
@@ -205,6 +215,30 @@ test('preference requests cannot be confirmed without a slot; cancelled slots re
     true,
   );
 });
+test('admin can assign, confirm, and complete a preference request', async () => {
+  const overview = await request('/api/admin/overview', 'GET', undefined, true);
+  const preference = overview.data.appointments.find((a: any) => !a.slot_id);
+  const assigned = await request(`/api/admin/appointments/${preference.id}/slot`, 'PATCH', { slotId }, true);
+  assert.equal(assigned.response.status, 200);
+  const confirmed = await request(`/api/admin/appointments/${preference.id}`, 'PATCH', { status: 'confirmed' }, true);
+  assert.equal(confirmed.response.status, 200);
+  const completed = await request(`/api/admin/appointments/${preference.id}`, 'PATCH', { status: 'completed' }, true);
+  assert.equal(completed.response.status, 200);
+  const updated = await request('/api/admin/overview', 'GET', undefined, true);
+  assert.equal(updated.data.appointments.find((a: any) => a.id === preference.id).status, 'completed');
+});
+test('availability can be unpublished and republished', async () => {
+  const overview = await request('/api/admin/overview', 'GET', undefined, true);
+  const slot = overview.data.slots.find((s: any) => s.time === '11:00');
+  const hidden = await request(`/api/admin/slots/${slot.id}`, 'PATCH', { enabled: false }, true);
+  assert.equal(hidden.response.status, 200);
+  let availability = await request('/api/availability');
+  assert.equal(availability.data.some((s: any) => s.id === slot.id), false);
+  const shown = await request(`/api/admin/slots/${slot.id}`, 'PATCH', { enabled: true }, true);
+  assert.equal(shown.response.status, 200);
+  availability = await request('/api/availability');
+  assert.equal(availability.data.some((s: any) => s.id === slot.id), true);
+});
 test('content editor enforces verification and optimistic concurrency', async () => {
   const c = await request('/api/admin/content', 'GET', undefined, true);
   let data = structuredClone(c.data.data);
@@ -237,6 +271,51 @@ test('content editor enforces verification and optimistic concurrency', async ()
   const publicContent = await request('/api/content');
   assert.equal(publicContent.data.home.headline, 'An edited headline.');
 });
+test('admin content sections publish to the public site with private settings withheld', async () => {
+  const current = await request('/api/admin/content', 'GET', undefined, true);
+  const data = structuredClone(current.data.data);
+  data.clinic.hours = 'By appointment';
+  data.treatments[0].subtitle = 'Updated care pathway';
+  data.specialists.push({ id: 'test-specialist', name: 'Test Specialist', role: 'Physiotherapist', qualifications: 'Verified for test', bio: '', image: '', treatments: ['sports-rehabilitation'], verified: true, published: true });
+  data.gallery.push({ id: 'test-gallery', title: 'Clinic', image: '/images/stock/hero-connection.webp', caption: '', illustrative: false });
+  data.articles.push({ id: 'test-article', title: 'Test article', category: 'Clinic', excerpt: '', body: 'Test content', image: '', source: '', published: true });
+  data.reviews.push({ id: 'test-review', name: 'Test Patient', quote: 'Test review', source: '', verified: true, consent: true, published: true });
+  data.faqs.push({ question: 'Test question?', answer: 'Test answer.' });
+  data.seo.siteUrl = 'https://example.org';
+  data.notifications.emailEnabled = true;
+  const saved = await request('/api/admin/content', 'PUT', { data, version: current.data.version }, true);
+  assert.equal(saved.response.status, 200);
+  const publicContent = await request('/api/content');
+  assert.equal(publicContent.data.clinic.hours, 'By appointment');
+  assert.equal(publicContent.data.treatments[0].subtitle, 'Updated care pathway');
+  assert.equal(publicContent.data.specialists.at(-1).name, 'Test Specialist');
+  assert.equal(publicContent.data.gallery.at(-1).id, 'test-gallery');
+  assert.equal(publicContent.data.articles.at(-1).id, 'test-article');
+  assert.equal(publicContent.data.reviews.at(-1).id, 'test-review');
+  assert.equal(publicContent.data.faqs.at(-1).answer, 'Test answer.');
+  assert.equal(publicContent.data.seo.siteUrl, 'https://example.org');
+  assert.equal(publicContent.data.notifications, undefined);
+});
+test('specialist slots reject incompatible treatment assignments', async () => {
+  const slot = await request('/api/admin/slots', 'POST', { date: day, times: ['12:00'], specialist: 'test-specialist' }, true);
+  assert.equal(slot.response.status, 201);
+  const overview = await request('/api/admin/overview', 'GET', undefined, true);
+  const appointment = overview.data.appointments.find((a: any) => a.status === 'completed');
+  const specialistSlot = overview.data.slots.find((s: any) => s.specialist === 'test-specialist');
+  const rejected = await request(`/api/admin/appointments/${appointment.id}/slot`, 'PATCH', { slotId: specialistSlot.id }, true);
+  assert.equal(rejected.response.status, 400);
+});
+test('failed notification entries can be queued for retry', async () => {
+  const overview = await request('/api/admin/overview', 'GET', undefined, true);
+  const id = randomUUID();
+  await db.query("INSERT INTO outbox(id,appointment_id,channel,event,status,attempts,error) VALUES($1,$2,'email','test','failed',3,'Test failure')", [id, overview.data.appointments[0].id]);
+  const retry = await request(`/api/admin/notifications/${id}/retry`, 'POST', {}, true);
+  assert.equal(retry.response.status, 200);
+  const updated = await request('/api/admin/overview', 'GET', undefined, true);
+  const entry = updated.data.notifications.find((n: any) => n.id === id);
+  assert.equal(entry.status, 'queued');
+  assert.equal(entry.attempts, 0);
+});
 test('inquiries persist and can be erased by authenticated admin', async () => {
   const result = await request('/api/inquiries', 'POST', {
     name: 'Test Inquiry',
@@ -247,6 +326,10 @@ test('inquiries persist and can be erased by authenticated admin', async () => {
   assert.equal(result.response.status, 201);
   const o = await request('/api/admin/overview', 'GET', undefined, true);
   assert.equal(o.data.inquiries.length, 1);
+  const updated = await request(`/api/admin/inquiries/${o.data.inquiries[0].id}`, 'PATCH', { status: 'contacted' }, true);
+  assert.equal(updated.response.status, 200);
+  const contacted = await request('/api/admin/overview', 'GET', undefined, true);
+  assert.equal(contacted.data.inquiries[0].status, 'contacted');
   const deleted = await request(
     `/api/admin/inquiries/${o.data.inquiries[0].id}`,
     'DELETE',

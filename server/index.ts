@@ -22,6 +22,7 @@ if (production) {
     );
 }
 const db = await openDatabase();
+await db.query("DELETE FROM page_views WHERE created_at < NOW()-INTERVAL '90 days'");
 const app = createApp(db, production);
 app.use(
   '/images/uploads',
@@ -82,8 +83,12 @@ const server = app.listen(port, host, () =>
 const worker = setInterval(() => {
   processOutbox(db).catch(() => console.error('Notification queue unavailable'));
 }, 30000);
+const analyticsCleanup = setInterval(() => {
+  db.query("DELETE FROM page_views WHERE created_at < NOW()-INTERVAL '90 days'").catch(() => console.error('Analytics cleanup unavailable'));
+}, 24 * 3600000);
 async function shutdown() {
   clearInterval(worker);
+  clearInterval(analyticsCleanup);
   server.close();
   await db.close();
   process.exit(0);

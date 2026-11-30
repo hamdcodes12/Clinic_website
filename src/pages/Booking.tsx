@@ -12,6 +12,8 @@ import {
   ShieldCheck,
   Phone,
   Download,
+  Eye,
+  Printer,
 } from 'lucide-react';
 import {
   useContent,
@@ -24,6 +26,7 @@ import {
   Picture,
 } from '../lib';
 import { istNow } from '../../shared/time';
+import { appointmentDocument } from '../pdf';
 type Slot = { id: string; date: string; time: string; specialist: string };
 const steps = ['Your care', 'Your specialist', 'Your day', 'Your time', 'About you', 'Review'];
 export default function Booking() {
@@ -117,14 +120,13 @@ export default function Booking() {
       setBusy(false);
     }
   }
-  function saveReference() {
-    const text = `MS Physio Hub\nAppointment request: ${reference}\nStatus: PENDING CLINIC CONFIRMATION\nTreatment: ${c.treatments.find((t) => t.id === treatment)?.title}\nRequested: ${formatDate(date)}, ${formatTime(time)} IST\nContact: ${c.clinic.phone}\nThis is not a confirmed appointment.`;
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${reference}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
+  async function openDocument(action: 'view' | 'download' | 'print') {
+    try {
+      setError('');
+      await appointmentDocument(`/api/appointments/${reference}/pdf`, reference, action, { idempotencyKey });
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
   }
   if (reference)
     return (
@@ -157,9 +159,12 @@ export default function Booking() {
             Please wait for direct confirmation before visiting. Automated email or WhatsApp
             delivery depends on the clinic’s configured services.
           </p>
-          <button onClick={saveReference} className="text-link">
-            Save your reference <Download size={16} />
-          </button>
+          <div className="confirmation-document-actions">
+            <button onClick={() => openDocument('view')} className="text-link"><Eye size={16} /> View PDF</button>
+            <button onClick={() => openDocument('download')} className="text-link"><Download size={16} /> Download PDF</button>
+            <button onClick={() => openDocument('print')} className="text-link"><Printer size={16} /> Print PDF</button>
+          </div>
+          {error && <p className="form-error" role="alert">{error}</p>}
         </div>
         <div className="confirmation-actions">
           <a

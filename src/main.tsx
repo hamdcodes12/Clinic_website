@@ -10,6 +10,8 @@ import './apex.css';
 const Booking = lazy(() => import('./pages/Booking'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Detail = lazy(() => import('./pages/Detail'));
+let lastTrackedPath = '';
+let lastTrackedAt = 0;
 function ScrollManager() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
@@ -40,6 +42,27 @@ function App() {
       .then(setContent)
       .catch((e) => setError(e.message));
   }, []);
+  useEffect(() => {
+    if (!content || location.pathname.startsWith('/admin')) return;
+    const now = Date.now();
+    if (lastTrackedPath === location.pathname && now - lastTrackedAt < 1000) return;
+    lastTrackedPath = location.pathname;
+    lastTrackedAt = now;
+    let visitorId: string;
+    try {
+      visitorId = sessionStorage.getItem('ms_visitor_id') || crypto.randomUUID();
+      sessionStorage.setItem('ms_visitor_id', visitorId);
+    } catch {
+      visitorId = crypto.randomUUID();
+    }
+    fetch('/api/analytics/pageview', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visitorId, path: location.pathname, referrer: document.referrer }),
+      keepalive: true,
+    }).catch(() => {});
+  }, [content, location.pathname]);
   useEffect(() => {
     if (!content) return;
     document

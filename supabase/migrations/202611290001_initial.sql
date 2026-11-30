@@ -12,9 +12,13 @@ CREATE TABLE IF NOT EXISTS public.content (
 CREATE TABLE IF NOT EXISTS public.admins (
   id TEXT PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
+  username TEXT UNIQUE,
   password_hash TEXT NOT NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE public.admins ADD COLUMN IF NOT EXISTS username TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS admins_username_unique ON public.admins(username) WHERE username IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS public.sessions (
   id TEXT PRIMARY KEY,
@@ -58,6 +62,38 @@ CREATE UNIQUE INDEX IF NOT EXISTS no_duplicate_request
   ON public.appointments(phone, date, time)
   WHERE status IN ('pending', 'confirmed');
 
+CREATE TABLE IF NOT EXISTS public.patients (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  phone TEXT UNIQUE NOT NULL,
+  email TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.patient_notes (
+  id TEXT PRIMARY KEY,
+  patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
+  appointment_id TEXT REFERENCES public.appointments(id) ON DELETE SET NULL,
+  body TEXT NOT NULL,
+  author TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.holidays (
+  date TEXT PRIMARY KEY,
+  reason TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS public.page_views (
+  id TEXT PRIMARY KEY,
+  visitor_id TEXT NOT NULL,
+  path TEXT NOT NULL,
+  source TEXT NOT NULL,
+  device TEXT NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS public.inquiries (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -95,6 +131,9 @@ CREATE TABLE IF NOT EXISTS public.media_assets (
 CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON public.sessions(expires_at);
 CREATE INDEX IF NOT EXISTS slots_date_time_idx ON public.slots(date, time);
 CREATE INDEX IF NOT EXISTS appointments_created_at_idx ON public.appointments(created_at DESC);
+CREATE INDEX IF NOT EXISTS patient_notes_patient_idx ON public.patient_notes(patient_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS page_views_created_at_idx ON public.page_views(created_at DESC);
+CREATE INDEX IF NOT EXISTS page_views_visitor_created_idx ON public.page_views(visitor_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS inquiries_created_at_idx ON public.inquiries(created_at DESC);
 CREATE INDEX IF NOT EXISTS outbox_status_created_at_idx ON public.outbox(status, created_at);
 CREATE INDEX IF NOT EXISTS audit_created_at_idx ON public.audit(created_at DESC);
@@ -107,13 +146,18 @@ ALTER TABLE public.admins ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.slots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.patients ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.patient_notes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.holidays ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.page_views ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inquiries ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.outbox ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.media_assets ENABLE ROW LEVEL SECURITY;
 
 REVOKE ALL ON TABLE public.content, public.admins, public.sessions,
-  public.slots, public.appointments, public.inquiries, public.outbox,
+  public.slots, public.appointments, public.patients, public.patient_notes,
+  public.holidays, public.page_views, public.inquiries, public.outbox,
   public.audit, public.media_assets FROM PUBLIC, anon, authenticated;
 
 COMMIT;

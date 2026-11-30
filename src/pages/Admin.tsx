@@ -30,6 +30,10 @@ import {
   Download,
   Upload,
   ShieldCheck,
+  BarChart3,
+  UserRound,
+  Eye,
+  Printer,
 } from 'lucide-react';
 import {
   api,
@@ -43,8 +47,15 @@ import {
 } from '../lib';
 import type { Content } from '../../shared/content';
 import { istNow } from '../../shared/time';
+import { appointmentDocument } from '../pdf';
 import './admin.css';
-type Session = { authenticated: boolean; csrf?: string; email?: string; setupAvailable?: boolean };
+type Session = {
+  authenticated: boolean;
+  csrf?: string;
+  email?: string;
+  username?: string;
+  setupAvailable?: boolean;
+};
 type Overview = {
   appointments: any[];
   inquiries: any[];
@@ -53,11 +64,22 @@ type Overview = {
   activity: any[];
   integrations: { email: boolean; whatsapp: boolean; concierge: boolean };
   database: string;
+  stats: {
+    totalBookings: number;
+    pendingBookings: number;
+    todayAppointments: number;
+    totalPatients: number;
+  };
+  todayAppointments: any[];
+  monthlyBookings: { month: string; count: number }[];
+  holidays: { date: string; reason: string }[];
 };
 const sections = [
   ['overview', 'Overview', LayoutDashboard],
   ['appointments', 'Appointments', CalendarDays],
+  ['patients', 'Patients', UserRound],
   ['calendar', 'Availability', Clock],
+  ['monitoring', 'Website monitoring', BarChart3],
   ['inquiries', 'Patient inquiries', MessageSquare],
   ['specialists', 'Specialists', Users],
   ['treatments', 'Treatments', Stethoscope],
@@ -70,6 +92,7 @@ const sections = [
   ['hours', 'Clinic timings', Clock],
   ['notifications', 'Notifications & AI', Bell],
   ['clinic', 'Website settings', Settings],
+  ['account', 'Admin account', ShieldCheck],
 ] as const;
 const emptyOverview: Overview = {
   appointments: [],
@@ -79,6 +102,10 @@ const emptyOverview: Overview = {
   activity: [],
   integrations: { email: false, whatsapp: false, concierge: false },
   database: '',
+  stats: { totalBookings: 0, pendingBookings: 0, todayAppointments: 0, totalPatients: 0 },
+  todayAppointments: [],
+  monthlyBookings: [],
+  holidays: [],
 };
 export default function Admin({
   onContentChange,
@@ -121,6 +148,24 @@ export default function Admin({
   }
   useEffect(() => {
     if (session?.authenticated) refresh();
+  }, [session?.authenticated]);
+  useEffect(() => {
+    if (!session?.authenticated) return;
+    const events = new EventSource('/api/admin/events');
+    events.onmessage = (event) => {
+      const update = JSON.parse(event.data);
+      refreshOverview().catch((problem) => setError((problem as Error).message));
+      if (update.type === 'booking')
+        setNotice(`New appointment request ${update.reference} received.`);
+    };
+    events.onerror = () => {
+      api<Session>('/api/auth/session')
+        .then((current) => {
+          if (!current.authenticated) setSession(current);
+        })
+        .catch(() => {});
+    };
+    return () => events.close();
   }, [session?.authenticated]);
   useEffect(() => {
     if (!dirty) return;
@@ -175,9 +220,11 @@ export default function Admin({
     if (dirty && !window.confirm('Leave without saving your content changes?')) return;
     try {
       await mutate('/api/auth/logout', 'POST');
-    } catch {}
-    setSession({ authenticated: false });
-    setContent(null);
+      setSession({ authenticated: false });
+      setContent(null);
+    } catch {
+      // Keep the workspace open when the server could not end the session.
+    }
   }
   if (!session)
     return <main className="admin-loading">{error || 'Opening your clinic workspace…'}</main>;
@@ -233,8 +280,10 @@ export default function Admin({
             <strong>{sections.find((s) => s[0] === active)?.[1]}</strong>
           </div>
           <div className="admin-user">
-            <span className="admin-avatar">{session.email?.[0].toUpperCase()}</span>
-            <span>{session.email}</span>
+            <span className="admin-avatar">
+              {(session.username || session.email)?.[0].toUpperCase()}
+            </span>
+            <span>{session.username || session.email}</span>
           </div>
         </header>
         <main className="admin-content">
@@ -247,7 +296,15 @@ export default function Admin({
                   : sections.find((s) => s[0] === active)?.[1]}
               </h1>
             </div>
-            {!['overview', 'appointments', 'calendar', 'inquiries'].includes(active) && (
+            {![
+              'overview',
+              'appointments',
+              'patients',
+              'calendar',
+              'monitoring',
+              'inquiries',
+              'account',
+            ].includes(active) && (
               <button className="button" disabled={!dirty || busy} onClick={save}>
                 <Save size={16} />
                 {busy ? 'Saving…' : dirty ? 'Publish changes' : 'All changes saved'}
@@ -277,11 +334,19 @@ export default function Admin({
             <>
               {active === 'overview' && <Dashboard overview={overview} navigate={setActive} />}
               {active === 'appointments' && (
-                <Appointments overview={overview} content={content} mutate={mutate} />
+                <Appointments
+                  overview={overview}
+                  content={content}
+                  mutate={mutate}
+                  csrf={session.csrf || ''}
+                />
               )}
+              {active === 'patients' && <Patients overview={overview} mutate={mutate} />}
               {active === 'calendar' && (
                 <Availability overview={overview} content={content} mutate={mutate} />
               )}
+              {active === 'monitoring' && <Monitoring />}
+              {active === 'account' && <AdminAccount session={session} onSession={setSession} />}
               {active === 'inquiries' && <Inquiries overview={overview} mutate={mutate} />}
               {['treatments', 'specialists', 'gallery', 'articles', 'reviews', 'faqs'].includes(
                 active,
@@ -357,12 +422,22 @@ function AdminLogin({ session, onLogin }: { session: Session; onLogin: (s: Sessi
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const body = JSON.stringify({ email: form.get('email'), password: form.get('password') });
+    const password = form.get('password');
+    const username = form.get('username');
     setBusy(true);
     setError('');
     try {
-      if (setup) await api('/api/auth/setup', { method: 'POST', body });
-      onLogin(await api('/api/auth/login', { method: 'POST', body }));
+      if (setup)
+        await api('/api/auth/setup', {
+          method: 'POST',
+          body: JSON.stringify({ email: form.get('email'), username, password }),
+        });
+      onLogin(
+        await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ username, password }),
+        }),
+      );
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -409,9 +484,22 @@ function AdminLogin({ session, onLogin }: { session: Session; onLogin: (s: Sessi
           </p>
           <form onSubmit={submit}>
             <label>
-              Email address
-              <input type="email" name="email" autoComplete="username" required maxLength={254} />
+              Username{setup ? '' : ' or email'}
+              <input
+                type="text"
+                name="username"
+                autoComplete="username"
+                required
+                maxLength={setup ? 32 : 254}
+                minLength={setup ? 3 : 1}
+              />
             </label>
+            {setup && (
+              <label>
+                Email address
+                <input type="email" name="email" autoComplete="email" required maxLength={254} />
+              </label>
+            )}
             <label>
               Password
               <input
@@ -460,27 +548,13 @@ function Dashboard({
   overview: Overview;
   navigate: (id: string) => void;
 }) {
-  const today = istNow().slice(0, 10);
   const cards = [
-    ['Appointment requests', o.appointments.length, CalendarDays],
-    ['Awaiting confirmation', o.appointments.filter((a) => a.status === 'pending').length, Clock],
-    [
-      'Today’s confirmed visits',
-      o.appointments.filter((a) => a.date === today && a.status === 'confirmed').length,
-      Users,
-    ],
-    ['New inquiries', o.inquiries.filter((i) => i.status === 'new').length, MessageSquare],
+    ['Total bookings', o.stats.totalBookings, CalendarDays],
+    ['Pending bookings', o.stats.pendingBookings, Clock],
+    ["Today's appointments", o.stats.todayAppointments, Users],
+    ['Total patients', o.stats.totalPatients, UserRound],
   ] as const;
-  const week = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(today + 'T12:00:00');
-    d.setDate(d.getDate() - 6 + i);
-    const date = d.toISOString().slice(0, 10);
-    return {
-      day: d.toLocaleDateString('en-IN', { weekday: 'short' }),
-      count: o.appointments.filter((a) => String(a.created_at).slice(0, 10) === date).length,
-    };
-  });
-  const max = Math.max(...week.map((w) => w.count), 1);
+  const max = Math.max(...o.monthlyBookings.map((w) => w.count), 1);
   return (
     <>
       <div className="admin-stat-grid">
@@ -499,17 +573,17 @@ function Dashboard({
         <section className="admin-panel">
           <div className="panel-heading">
             <div>
-              <span className="eyebrow">THE LAST SEVEN DAYS</span>
-              <h2>Appointment requests</h2>
+              <span className="eyebrow">THE LAST TWELVE MONTHS</span>
+              <h2>Monthly bookings</h2>
             </div>
             <Activity size={20} />
           </div>
           <div className="analytics-chart">
-            {week.map((w) => (
-              <div key={w.day}>
+            {o.monthlyBookings.map((w) => (
+              <div key={w.month}>
                 <span>{w.count}</span>
                 <i style={{ height: `${Math.max(2, (w.count / max) * 130)}px` }} />
-                <small>{w.day}</small>
+                <small>{w.month.slice(5)}</small>
               </div>
             ))}
           </div>
@@ -531,14 +605,14 @@ function Dashboard({
         </section>
         <section className="admin-panel dashboard-appointments">
           <div className="panel-heading">
-            <h2>Recent requests</h2>
+            <h2>Today's appointments</h2>
             <button className="text-link" onClick={() => navigate('appointments')}>
               View all <Arrow size={15} />
             </button>
           </div>
-          {o.appointments.length ? (
+          {o.todayAppointments.length ? (
             <div className="compact-list">
-              {o.appointments.slice(0, 5).map((a) => (
+              {o.todayAppointments.slice(0, 5).map((a) => (
                 <div key={a.id}>
                   <span className="patient-avatar">{a.name[0]}</span>
                   <div>
@@ -555,7 +629,7 @@ function Dashboard({
             <EmptyState
               icon={CalendarDays}
               title="A calm beginning."
-              text="New appointment requests will appear here as patients get in touch."
+              text="Appointments for today will appear here."
             />
           )}
         </section>
@@ -597,38 +671,54 @@ function Appointments({
   overview: o,
   content,
   mutate,
+  csrf,
 }: {
   overview: Overview;
   content: Content;
   mutate: Function;
+  csrf: string;
 }) {
   const [search, setSearch] = useState(''),
     [filter, setFilter] = useState('all'),
+    [offset, setOffset] = useState(0),
+    [result, setResult] = useState<{ rows: any[]; total: number }>({ rows: [], total: 0 }),
     [selected, setSelected] = useState<string | null>(null),
     [assign, setAssign] = useState(''),
     [error, setError] = useState('');
-  const rows = o.appointments.filter(
-    (a) =>
-      (filter === 'all' || a.status === filter) &&
-      `${a.name} ${a.reference} ${a.phone}`.toLowerCase().includes(search.toLowerCase()),
-  );
-  const appointment = o.appointments.find((a) => a.id === selected);
+  useEffect(() => {
+    api<{ rows: any[]; total: number }>(
+      `/api/admin/appointments?search=${encodeURIComponent(search)}&status=${filter}&offset=${offset}`,
+    )
+      .then(setResult)
+      .catch((problem) => setError((problem as Error).message));
+  }, [search, filter, offset, o.appointments]);
+  const rows = result.rows;
+  const appointment = rows.find((a) => a.id === selected);
+  async function document(actionType: 'view' | 'download' | 'print') {
+    if (!appointment) return;
+    try {
+      setError('');
+      await appointmentDocument(
+        `/api/admin/appointments/${appointment.id}/pdf`,
+        appointment.reference,
+        actionType,
+        { csrf },
+      );
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }
   async function action(path: string, method: string, body?: any) {
     try {
       setError('');
       await mutate(path, method, body);
+      return true;
     } catch (e) {
       setError((e as Error).message);
+      return false;
     }
   }
-  const free = o.slots.filter(
-    (s) =>
-      s.enabled &&
-      `${s.date}T${s.time}` > istNow() &&
-      !o.appointments.some(
-        (a) => a.slot_id === s.id && ['pending', 'confirmed'].includes(a.status),
-      ),
-  );
+  const free = o.slots.filter((s) => s.enabled && `${s.date}T${s.time}` > istNow() && !s.reserved);
   return (
     <>
       <div className="admin-toolbar">
@@ -638,13 +728,19 @@ function Appointments({
             aria-label="Search appointments"
             placeholder="Search name, phone or reference"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setOffset(0);
+            }}
           />
         </label>
         <select
           aria-label="Filter by status"
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            setOffset(0);
+          }}
         >
           {['all', 'pending', 'confirmed', 'completed', 'cancelled'].map((s) => (
             <option key={s} value={s}>
@@ -652,7 +748,7 @@ function Appointments({
             </option>
           ))}
         </select>
-        <span>{rows.length} requests</span>
+        <span>{result.total} requests</span>
       </div>
       <div className="admin-table-wrap">
         {rows.length ? (
@@ -712,6 +808,27 @@ function Appointments({
           />
         )}
       </div>
+      {result.total > 50 && (
+        <div className="admin-pagination">
+          <button
+            className="text-link"
+            disabled={offset === 0}
+            onClick={() => setOffset(Math.max(0, offset - 50))}
+          >
+            Previous
+          </button>
+          <span>
+            {offset + 1}–{Math.min(offset + 50, result.total)} of {result.total}
+          </span>
+          <button
+            className="text-link"
+            disabled={offset + 50 >= result.total}
+            onClick={() => setOffset(offset + 50)}
+          >
+            Next
+          </button>
+        </div>
+      )}
       {appointment && (
         <Modal title="Manage appointment" onClose={() => setSelected(null)}>
           <div className="admin-modal-content">
@@ -749,8 +866,19 @@ function Appointments({
                 <span>{appointment.notification_consent ? 'Opted in' : 'Not opted in'}</span>
               </p>
             </div>
+            <div className="admin-document-actions">
+              <button className="text-link" onClick={() => document('view')}>
+                <Eye size={15} /> View PDF
+              </button>
+              <button className="text-link" onClick={() => document('download')}>
+                <Download size={15} /> Download
+              </button>
+              <button className="text-link" onClick={() => document('print')}>
+                <Printer size={15} /> Print
+              </button>
+            </div>
             <label>
-              Assign a published slot
+              {appointment.slot_id ? 'Reschedule to a published slot' : 'Assign a published slot'}
               <select value={assign} onChange={(e) => setAssign(e.target.value)}>
                 <option value="">Choose an available time</option>
                 {free.map((s) => (
@@ -765,13 +893,16 @@ function Appointments({
             <button
               className="button button-small"
               disabled={!assign}
-              onClick={() =>
-                action(`/api/admin/appointments/${appointment.id}/slot`, 'PATCH', {
-                  slotId: assign,
-                })
-              }
+              onClick={async () => {
+                if (
+                  await action(`/api/admin/appointments/${appointment.id}/slot`, 'PATCH', {
+                    slotId: assign,
+                  })
+                )
+                  setAssign('');
+              }}
             >
-              Assign time
+              {appointment.slot_id ? 'Reschedule' : 'Assign time'}
             </button>
             <label>
               Update status
@@ -804,8 +935,8 @@ function Appointments({
                 if (
                   window.confirm('Permanently erase this appointment and its notification records?')
                 ) {
-                  await action(`/api/admin/appointments/${appointment.id}`, 'DELETE');
-                  setSelected(null);
+                  if (await action(`/api/admin/appointments/${appointment.id}`, 'DELETE'))
+                    setSelected(null);
                 }
               }}
             >
@@ -829,6 +960,8 @@ function Availability({
   const [date, setDate] = useState(istNow().slice(0, 10)),
     [times, setTimes] = useState(''),
     [specialist, setSpecialist] = useState(''),
+    [holidayDate, setHolidayDate] = useState(''),
+    [holidayReason, setHolidayReason] = useState(''),
     [notice, setNotice] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
@@ -852,6 +985,17 @@ function Availability({
     }
   }
   const slots = o.slots.filter((s) => s.date === date);
+  async function addHoliday(e: FormEvent) {
+    e.preventDefault();
+    try {
+      setError('');
+      await mutate('/api/admin/holidays', 'POST', { date: holidayDate, reason: holidayReason });
+      setHolidayDate('');
+      setHolidayReason('');
+    } catch (problem) {
+      setError((problem as Error).message);
+    }
+  }
   return (
     <div className="availability-layout">
       <section className="admin-panel">
@@ -929,23 +1073,25 @@ function Availability({
                         'Clinic-guided'}
                     </span>
                     <small>
-                      {appointment
-                        ? `${appointment.name} · ${appointment.status}`
-                        : s.enabled
-                          ? 'Available for requests'
-                          : 'Not published'}
+                      {s.reserved && !appointment
+                        ? 'Reserved booking'
+                        : appointment
+                          ? `${appointment.name} · ${appointment.status}`
+                          : s.enabled
+                            ? 'Available for requests'
+                            : 'Not published'}
                     </small>
                   </div>
                   <button
                     className={`status-badge ${s.enabled ? 'confirmed' : 'cancelled'}`}
-                    disabled={Boolean(appointment)}
+                    disabled={Boolean(s.reserved)}
                     onClick={() =>
                       mutate(`/api/admin/slots/${s.id}`, 'PATCH', { enabled: !s.enabled }).catch(
                         () => {},
                       )
                     }
                   >
-                    {appointment ? 'Reserved' : s.enabled ? 'Unpublish' : 'Publish'}
+                    {s.reserved ? 'Reserved' : s.enabled ? 'Unpublish' : 'Publish'}
                   </button>
                 </div>
               );
@@ -965,6 +1111,58 @@ function Availability({
             Appointments to release the time.
           </p>
         </div>
+      </section>
+      <section className="admin-panel admin-wide-panel">
+        <span className="eyebrow">CLINIC CLOSURES</span>
+        <h2>Holidays and closed days.</h2>
+        <p>
+          Patients cannot request appointments on these dates. Reschedule active bookings before
+          closing a day.
+        </p>
+        <form className="holiday-form" onSubmit={addHoliday}>
+          <label>
+            Date
+            <input
+              type="date"
+              min={istNow().slice(0, 10)}
+              value={holidayDate}
+              onChange={(e) => setHolidayDate(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Reason
+            <input
+              value={holidayReason}
+              onChange={(e) => setHolidayReason(e.target.value)}
+              maxLength={120}
+              placeholder="Clinic closed"
+            />
+          </label>
+          <button className="button button-small">
+            <Plus size={15} /> Add closed day
+          </button>
+        </form>
+        {o.holidays.length ? (
+          <div className="holiday-list">
+            {o.holidays.map((holiday) => (
+              <div key={holiday.date}>
+                <strong>{formatDate(holiday.date)}</strong>
+                <span>{holiday.reason || 'Clinic closed'}</span>
+                <button
+                  className="text-link"
+                  onClick={() =>
+                    mutate(`/api/admin/holidays/${holiday.date}`, 'DELETE').catch(() => {})
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p>No upcoming closed days.</p>
+        )}
       </section>
     </div>
   );
@@ -1131,10 +1329,15 @@ function EditorField({
     return (
       <label className="editor-field">
         <span>{fieldLabels[name]}</span>
-        <select value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : undefined)}>
+        <select
+          value={value ?? ''}
+          onChange={(e) => onChange(e.target.value ? Number(e.target.value) : undefined)}
+        >
           <option value="">No rating supplied</option>
           {[5, 4, 3, 2, 1].map((rating) => (
-            <option key={rating} value={rating}>{rating} {rating === 1 ? 'star' : 'stars'}</option>
+            <option key={rating} value={rating}>
+              {rating} {rating === 1 ? 'star' : 'stars'}
+            </option>
           ))}
         </select>
       </label>
@@ -1384,15 +1587,17 @@ function CollectionEditor({
                       to support all pathways.
                     </p>
                   )}
-                  {Object.entries(kind === 'reviews' ? { ...item, rating: item.rating } : item).map(([name, value]) => (
-                    <EditorField
-                      key={name}
-                      name={name}
-                      value={value}
-                      csrf={csrf}
-                      onChange={(v) => change(index, name, v)}
-                    />
-                  ))}
+                  {Object.entries(kind === 'reviews' ? { ...item, rating: item.rating } : item).map(
+                    ([name, value]) => (
+                      <EditorField
+                        key={name}
+                        name={name}
+                        value={value}
+                        csrf={csrf}
+                        onChange={(v) => change(index, name, v)}
+                      />
+                    ),
+                  )}
                 </div>
               )}
             </section>
@@ -1536,5 +1741,557 @@ function Notifications({
         )}
       </section>
     </>
+  );
+}
+
+function Patients({ overview, mutate }: { overview: Overview; mutate: Function }) {
+  const [search, setSearch] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [result, setResult] = useState<{ rows: any[]; total: number }>({ rows: [], total: 0 });
+  const [selected, setSelected] = useState<string | null>(null);
+  const [detail, setDetail] = useState<any>(null);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [note, setNote] = useState('');
+  const [appointmentId, setAppointmentId] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function loadDetail(id: string) {
+    const next = await api(`/api/admin/patients/${id}`);
+    setDetail(next);
+    setName(next.patient.name);
+    setEmail(next.patient.email);
+  }
+  useEffect(() => {
+    api<{ rows: any[]; total: number }>(
+      `/api/admin/patients?search=${encodeURIComponent(search)}&offset=${offset}`,
+    )
+      .then(setResult)
+      .catch((problem) => setError((problem as Error).message));
+  }, [search, offset, overview.stats.totalPatients, overview.appointments]);
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault();
+    if (!selected) return;
+    setBusy(true);
+    try {
+      setError('');
+      await mutate(`/api/admin/patients/${selected}`, 'PATCH', { name, email });
+      await loadDetail(selected);
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function addNote(e: FormEvent) {
+    e.preventDefault();
+    if (!selected) return;
+    setBusy(true);
+    try {
+      setError('');
+      await mutate(`/api/admin/patients/${selected}/notes`, 'POST', {
+        body: note,
+        appointmentId: appointmentId || undefined,
+      });
+      setNote('');
+      setAppointmentId('');
+      await loadDetail(selected);
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <div className="admin-toolbar">
+        <label className="search-input">
+          <Search size={17} />
+          <input
+            aria-label="Search patients"
+            placeholder="Search name, phone or email"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setOffset(0);
+            }}
+          />
+        </label>
+        <span>{result.total} patients</span>
+      </div>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="admin-table-wrap">
+        {result.rows.length ? (
+          <table className="admin-table">
+            <thead>
+              <tr>
+                <th>Patient</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Appointments</th>
+                <th>Last appointment</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {result.rows.map((patient) => (
+                <tr key={patient.id}>
+                  <td>
+                    <strong>{patient.name}</strong>
+                  </td>
+                  <td>{patient.phone}</td>
+                  <td>{patient.email || 'Not supplied'}</td>
+                  <td>{patient.appointment_count}</td>
+                  <td>{patient.last_appointment ? formatDate(patient.last_appointment) : '—'}</td>
+                  <td>
+                    <button
+                      className="icon-button"
+                      aria-label={`Open ${patient.name}`}
+                      onClick={() => {
+                        setDetail(null);
+                        setSelected(patient.id);
+                        loadDetail(patient.id).catch((problem) =>
+                          setError((problem as Error).message),
+                        );
+                      }}
+                    >
+                      <ArrowUpRight size={18} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <EmptyState
+            icon={UserRound}
+            title="No patient records yet."
+            text="Profiles are created when patients book through the website."
+          />
+        )}
+      </div>
+      {result.total > 50 && (
+        <div className="admin-pagination">
+          <button
+            className="text-link"
+            disabled={!offset}
+            onClick={() => setOffset(Math.max(0, offset - 50))}
+          >
+            Previous
+          </button>
+          <span>
+            {offset + 1}–{Math.min(offset + 50, result.total)} of {result.total}
+          </span>
+          <button
+            className="text-link"
+            disabled={offset + 50 >= result.total}
+            onClick={() => setOffset(offset + 50)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+      {selected && detail && (
+        <Modal
+          title="Patient record"
+          onClose={() => {
+            setSelected(null);
+            setDetail(null);
+          }}
+        >
+          <div className="admin-modal-content patient-record">
+            <span className="eyebrow">PRIVATE PATIENT RECORD</span>
+            <h2>{detail.patient.name}</h2>
+            <p>
+              <strong>Phone:</strong>{' '}
+              <a href={`tel:+${detail.patient.phone}`}>+{detail.patient.phone}</a>
+            </p>
+            <form onSubmit={saveProfile}>
+              <label>
+                Name
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  required
+                  minLength={2}
+                  maxLength={100}
+                />
+              </label>
+              <label>
+                Email
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  maxLength={254}
+                />
+              </label>
+              <button className="button button-small" disabled={busy}>
+                <Save size={15} /> Save profile
+              </button>
+            </form>
+            <h3>Appointment history</h3>
+            {detail.appointments.length ? (
+              <div className="patient-history">
+                {detail.appointments.map((appointment: any) => (
+                  <div key={appointment.id}>
+                    <strong>{appointment.reference}</strong>
+                    <span>
+                      {formatDate(appointment.date)} · {formatTime(appointment.time)} IST
+                    </span>
+                    <span className={`status-badge ${appointment.status}`}>
+                      {appointment.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p>No appointments recorded.</p>
+            )}
+            <h3>Treatment notes</h3>
+            <form onSubmit={addNote}>
+              <label>
+                Related appointment
+                <select value={appointmentId} onChange={(e) => setAppointmentId(e.target.value)}>
+                  <option value="">General patient note</option>
+                  {detail.appointments.map((appointment: any) => (
+                    <option key={appointment.id} value={appointment.id}>
+                      {appointment.reference} · {formatDate(appointment.date)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Private note
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  rows={4}
+                  maxLength={5000}
+                  required
+                />
+              </label>
+              <button className="button button-small" disabled={busy || !note.trim()}>
+                <Plus size={15} /> Add note
+              </button>
+            </form>
+            {detail.notes.length ? (
+              <div className="patient-notes">
+                {detail.notes.map((entry: any) => (
+                  <div key={entry.id}>
+                    <small>
+                      {new Date(entry.created_at).toLocaleString('en-IN', {
+                        timeZone: 'Asia/Kolkata',
+                      })}{' '}
+                      IST · {entry.author}
+                    </small>
+                    <p>{entry.body}</p>
+                    <button
+                      className="text-link"
+                      onClick={async () => {
+                        if (!window.confirm('Permanently erase this treatment note?')) return;
+                        try {
+                          await mutate(
+                            `/api/admin/patients/${selected}/notes/${entry.id}`,
+                            'DELETE',
+                          );
+                          await loadDetail(selected);
+                        } catch (problem) {
+                          setError((problem as Error).message);
+                        }
+                      }}
+                    >
+                      Erase note
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p>No treatment notes yet.</p>
+            )}
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+type MonitoringData = {
+  liveVisitors: number;
+  pageViews: number;
+  visitors: number;
+  sources: { label: string; count: number }[];
+  pages: { label: string; count: number }[];
+  devices: { label: string; count: number }[];
+  uptimeSeconds: number;
+  checkedAt: string;
+};
+function Monitoring() {
+  const [data, setData] = useState<MonitoringData | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const load = () =>
+      api<MonitoringData>('/api/admin/monitoring')
+        .then(setData)
+        .catch((problem) => setError((problem as Error).message));
+    load();
+    const timer = window.setInterval(load, 15000);
+    return () => window.clearInterval(timer);
+  }, []);
+  if (error)
+    return (
+      <p className="form-error" role="alert">
+        {error}
+      </p>
+    );
+  if (!data) return <p>Loading website activity…</p>;
+  const lists = [
+    ['Traffic sources', data.sources],
+    ['Popular pages', data.pages],
+    ['Devices', data.devices],
+  ] as const;
+  return (
+    <>
+      <p className="admin-intro">
+        Anonymous page views from this website. Visitor IDs last for one browser tab session; no IP
+        addresses are stored.
+      </p>
+      <div className="admin-stat-grid">
+        {[
+          ['Live visitors', data.liveVisitors],
+          ['Page views · 30 days', data.pageViews],
+          ['Unique visitors · 30 days', data.visitors],
+          ['Server uptime · hours', Math.floor(data.uptimeSeconds / 3600)],
+        ].map(([label, value]) => (
+          <div className="admin-stat" key={label}>
+            <span>{label}</span>
+            <strong>{value}</strong>
+            <small>Measured from live server records</small>
+          </div>
+        ))}
+      </div>
+      <p className="monitoring-health">
+        <Check size={16} /> Website API online · checked{' '}
+        {new Date(data.checkedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
+      </p>
+      <div className="monitoring-grid">
+        {lists.map(([title, entries]) => (
+          <section className="admin-panel" key={title}>
+            <h2>{title}</h2>
+            {entries.length ? (
+              <div className="monitoring-list">
+                {entries.map((entry) => (
+                  <div key={entry.label}>
+                    <span>{entry.label}</span>
+                    <strong>{entry.count}</strong>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p>No visits recorded in the last 30 days.</p>
+            )}
+          </section>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function AdminAccount({
+  session,
+  onSession,
+}: {
+  session: Session;
+  onSession: (value: Session) => void;
+}) {
+  const [profile, setProfile] = useState({ username: '', email: '' });
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [backupPassphrase, setBackupPassphrase] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api<{ username: string; email: string }>('/api/admin/profile')
+      .then(setProfile)
+      .catch((problem) => setError((problem as Error).message));
+  }, []);
+  async function saveProfile(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const updated = await api<{ username: string; email: string }>('/api/admin/profile', {
+        method: 'PATCH',
+        headers: { 'x-csrf-token': session.csrf || '' },
+        body: JSON.stringify(profile),
+      });
+      onSession({ ...session, username: updated.username, email: updated.email });
+      setNotice('Administrator profile updated.');
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function changePassword(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await api('/api/admin/password', {
+        method: 'PUT',
+        headers: { 'x-csrf-token': session.csrf || '' },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      setCurrentPassword('');
+      setNewPassword('');
+      setNotice('Password changed. Other sessions have been signed out.');
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function downloadBackup(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch('/api/admin/backup', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': session.csrf || '' },
+        body: JSON.stringify({ passphrase: backupPassphrase }),
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || 'Backup failed.');
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `ms-physio-backup-${istNow().slice(0, 10)}.msbackup`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setBackupPassphrase('');
+      setNotice(
+        'Encrypted clinic backup downloaded. Keep the passphrase safe; it is required to restore the data.',
+      );
+    } catch (problem) {
+      setError((problem as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="account-grid">
+      <section className="admin-panel">
+        <span className="eyebrow">ACCOUNT DETAILS</span>
+        <h2>Administrator profile.</h2>
+        <form onSubmit={saveProfile}>
+          <label>
+            Username
+            <input
+              value={profile.username || ''}
+              onChange={(e) => setProfile({ ...profile, username: e.target.value })}
+              minLength={3}
+              maxLength={32}
+              required
+            />
+          </label>
+          <label>
+            Email address
+            <input
+              type="email"
+              value={profile.email || ''}
+              onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+              required
+            />
+          </label>
+          <button className="button button-small" disabled={busy}>
+            <Save size={15} /> Save profile
+          </button>
+        </form>
+      </section>
+      <section className="admin-panel">
+        <span className="eyebrow">ACCESS CONTROL</span>
+        <h2>Change password.</h2>
+        <form onSubmit={changePassword}>
+          <label>
+            Current password
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            New password
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              minLength={8}
+              maxLength={128}
+              required
+            />
+          </label>
+          <button className="button button-small" disabled={busy}>
+            <LockKeyhole size={15} /> Change password
+          </button>
+        </form>
+      </section>
+      <section className="admin-panel">
+        <span className="eyebrow">DATABASE BACKUP</span>
+        <h2>Export clinic records.</h2>
+        <p>
+          Download an encrypted copy of appointments, patient notes, website content, media, and
+          activity logs. Restore it to a fresh database with <code>npm run db:restore</code>.
+        </p>
+        <form onSubmit={downloadBackup}>
+          <label>
+            Backup passphrase
+            <input
+              type="password"
+              autoComplete="new-password"
+              value={backupPassphrase}
+              onChange={(e) => setBackupPassphrase(e.target.value)}
+              minLength={12}
+              maxLength={128}
+              required
+            />
+          </label>
+          <button className="button button-small" disabled={busy || backupPassphrase.length < 12}>
+            <Download size={15} /> Download encrypted backup
+          </button>
+        </form>
+      </section>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="success-text" role="status">
+          {notice}
+        </p>
+      )}
+    </div>
   );
 }
