@@ -64,6 +64,13 @@ img {
   height: 100%;
   object-fit: cover;
 }
+.brand-logo-img {
+  width: 43px !important;
+  height: 43px !important;
+  object-fit: contain !important;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
 button {
   border: 0;
   background: none;
@@ -4210,7 +4217,6 @@ textarea {
 /* Editorial photography: restrained movement and crops across real stock imagery. */
 .hero-visual > img {
   object-position: 48% center;
-  filter: grayscale(1) contrast(1.04);
   transition: transform 1.8s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .hero-visual:hover > img { transform: scale(1.025); }
@@ -4230,7 +4236,6 @@ textarea {
   width: 100%;
   object-fit: cover;
   object-position: center 48%;
-  filter: grayscale(1) contrast(1.05);
 }
 .journey-photograph span {
   display: block;

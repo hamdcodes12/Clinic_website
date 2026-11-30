@@ -16,6 +16,7 @@ class ModelBoundary extends Component<{ onFailure: () => void; children: ReactNo
 
 function canRender3D() {
   if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  if (window.innerWidth < 1024) return false;
   const device = navigator as Navigator & { deviceMemory?: number };
   if ((device.deviceMemory && device.deviceMemory < 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency < 4)) return false;
   try {

@@ -10,6 +10,7 @@ import './apex.css';
 const Booking = lazy(() => import('./pages/Booking'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Detail = lazy(() => import('./pages/Detail'));
+const About = lazy(() => import('./pages/About'));
 let lastTrackedPath = '';
 let lastTrackedAt = 0;
 function ScrollManager() {
@@ -110,6 +111,7 @@ function App() {
       <Suspense fallback={<div className="page-loader">A moment of stillness…</div>}>
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/about" element={<About />} />
           <Route path="/book" element={<Booking />} />
           <Route path="/admin/*" element={<Admin onContentChange={setContent} />} />
           <Route path="/treatments/:id" element={<Detail kind="treatment" />} />

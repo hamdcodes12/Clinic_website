@@ -15,6 +15,7 @@ import {
 import { Logo, Arrow, useContent, api, Modal } from './lib';
 const navigation = [
   ['Home', '/'],
+  ['About Us', '/about'],
   ['Our Philosophy', '/#philosophy'],
   ['Treatments', '/#treatments'],
   ['Our Specialists', '/#specialists'],
@@ -107,7 +108,7 @@ export function SiteFooter() {
           </p>
           <div className="social-links">
             <a
-              href={`https://www.instagram.com/${clinic.instagram}/`}
+              href="https://www.instagram.com/ms_physio_hub"
               target="_blank"
               rel="noreferrer"
               aria-label="Instagram"
@@ -141,6 +142,7 @@ export function SiteFooter() {
             Request an appointment <Arrow size={15} />
           </Link>
           <a href={`tel:${clinic.phone.replace(/\s/g, '')}`}>{clinic.phone}</a>
+          <a href="mailto:msphysiohub220@gmail.com">msphysiohub220@gmail.com</a>
           <p className="footer-address">{clinic.address}</p>
         </div>
         <div className="footer-note">

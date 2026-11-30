@@ -57,10 +57,12 @@ export function Reveal({
 export function Logo({ light = false }: { light?: boolean }) {
   return (
     <span className={`brand ${light ? 'brand-light' : ''}`}>
-      <svg viewBox="0 0 48 52" fill="none" aria-hidden="true">
-        <path d="M4 43V8l20 23L44 8v35M4 24l20 23 20-23" stroke="currentColor" strokeWidth="1.5" />
-        <path d="M24 4v17M16 12h16" stroke="currentColor" strokeWidth="1.5" />
-      </svg>
+      <img
+        src="/images/logo.png"
+        alt="MS Physio Hub logo"
+        className="brand-logo-img"
+        style={{ width: '43px', height: '43px', objectFit: 'contain', borderRadius: '50%', background: light ? 'transparent' : 'transparent' }}
+      />
       <span>
         <strong>MS PHYSIO HUB</strong>
         <small>MOVE BETTER. LIVE BETTER.</small>
