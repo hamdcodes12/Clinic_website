@@ -58,30 +58,26 @@
 }
 .about-doctor-card {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
   gap: 56px;
   align-items: start;
-  max-width: 960px;
+  max-width: 1100px;
 }
-.about-doctor-badge {
+.about-doctor-portrait {
   position: sticky;
   top: 120px;
-  width: 220px;
-  height: 220px;
-  border-radius: 50%;
+  width: 100%;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
-  border: 3px solid var(--stone);
-  background: white;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+  border: 1px solid #d6d6d6;
+  background: #dedede;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.08);
 }
-.about-doctor-badge img {
+.about-doctor-portrait img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  padding: 16px;
+  object-fit: cover;
+  object-position: center 28%;
 }
 .about-doctor-info .eyebrow {
   color: #8a8a8a;
@@ -138,6 +134,9 @@
   padding: 14px 18px;
   background: white;
   border: 1px solid var(--stone);
+}
+.about-qual-item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 .about-qual-item strong {
   font-size: 13px;
@@ -271,11 +270,12 @@
   .about-hero { grid-template-columns: 1fr; min-height: auto; }
   .about-hero-visual { display: none; }
   .about-doctor-card { grid-template-columns: 1fr; }
-  .about-doctor-badge { width: 140px; height: 140px; position: static; }
+  .about-doctor-portrait { width: min(100%, 340px); position: static; }
   .about-values-grid { grid-template-columns: 1fr; }
   .about-clinic-inner { grid-template-columns: 1fr; gap: 40px; }
   .about-values-heading { flex-direction: column; align-items: flex-start; }
 }
 @media (max-width: 600px) {
   .about-quals-grid { grid-template-columns: 1fr; }
+  .about-qual-item:last-child:nth-child(odd) { grid-column: auto; }
 }

@@ -52,8 +52,8 @@ export function SiteHeader() {
         </nav>
         <div className="apex-header-actions">
           <span className="apex-header-location">GURUGRAM<br />INDIA</span>
-          <Link className="header-cta apex-header-cta" to="/book">
-            <span>Book Appointment</span><Arrow size={18} />
+          <Link className="header-cta apex-header-cta" to="/book" aria-label="Book Appointment">
+            <span className="header-cta-full">Book Appointment</span><span className="header-cta-short" aria-hidden="true">Book</span><Arrow size={18} />
           </Link>
           <button
             className="menu-toggle icon-button"

@@ -1,0 +1,230 @@
+/* Mobile type scale. Keep the desktop editorial styles untouched. */
+.header-cta-short { display: none; }
+
+@media (max-width: 767px) {
+  :root { --muted: #555; }
+  body { overflow-wrap: break-word; }
+  p { font-size: 16px !important; line-height: 1.65 !important; }
+  small { font-size: 13px !important; line-height: 1.5; }
+  label { font-size: 14px !important; font-weight: 600; line-height: 1.5; }
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select, textarea { font-size: 16px !important; line-height: 1.5; }
+  .button, .text-link, .back-link,
+  button:not(.icon-button):not(.explorer-point),
+  .header-cta, .apex-primary, .apex-secondary {
+    font-size: 14px !important;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0 !important;
+  }
+  .button, .header-cta { min-height: 44px; }
+  .eyebrow, .section-label, .mini-label,
+  .section-label > span, .about-hero-label, .about-quals-label {
+    font-size: 12px !important;
+    font-weight: 700;
+    letter-spacing: .08em !important;
+    line-height: 1.5;
+  }
+  h2 { font-size: clamp(36px, 10vw, 46px) !important; line-height: 1.1 !important; letter-spacing: -.035em !important; }
+  h3 { line-height: 1.15; letter-spacing: -.02em; }
+
+  /* Header, hero and image captions */
+  .site-header.site-header--apex { padding-inline: 16px; gap: 6px; }
+  .site-header--apex .brand strong { font-size: 12px !important; letter-spacing: .04em !important; }
+  .site-header--apex .brand small { display: none; }
+  .site-header--apex .apex-header-actions { gap: 4px; }
+  .header-cta-full { display: none; }
+  .header-cta-short { display: inline; }
+  .site-header--apex .apex-header-cta { padding: 0 8px 0 12px; gap: 8px; }
+  .site-header--apex .apex-header-cta .header-cta-short { font-size: 14px !important; }
+  .site-header--apex .menu-toggle { width: 36px; height: 44px; }
+  .hero--apex .apex-media-label { display: none; }
+  .hero--apex .apex-eyebrow { font-size: 12px !important; font-weight: 700; letter-spacing: .08em !important; }
+  .hero--apex h1.apex-headline {
+    max-width: 100%;
+    font-size: clamp(29px, 8.7vw, 43px) !important;
+    line-height: 1.12 !important;
+    letter-spacing: -.04em !important;
+    font-weight: 600;
+  }
+  .hero--apex h1.apex-headline > .apex-headline-line { white-space: normal; overflow-wrap: normal; }
+  .hero--apex .apex-deck > p { font-size: 16px !important; line-height: 1.6 !important; }
+  .hero--apex .apex-actions { flex-wrap: wrap; gap: 14px 20px; }
+  .hero--apex .apex-primary { padding-inline: 14px 9px; min-height: 48px; }
+  .hero--apex .apex-secondary { white-space: normal; }
+  .hero--apex .apex-bottom { font-size: 12px !important; letter-spacing: 0 !important; flex-wrap: wrap; padding-block: 15px; }
+  .belief-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .belief-strip > span { font-size: 12px !important; font-weight: 650; letter-spacing: .02em !important; line-height: 1.45; }
+  .image-note, .vertical-caption, .hero-index, .body-view-label,
+  .journey-photograph span { display: none; }
+  .gallery-caption small, .hero-image-caption small, .journal-meta,
+  .image-disclosure, .gallery-empty span, .review-overline,
+  .reviews-google-index {
+    font-size: 12px !important; letter-spacing: .04em !important;
+    line-height: 1.45; font-weight: 600;
+  }
+  .gallery-caption strong { font-size: clamp(24px, 7vw, 32px) !important; }
+  .gallery-caption { right: 14px; }
+  .gallery-item-1, .gallery-item-2 { height: 290px; }
+
+  /* Editorial sections and cards */
+  .philosophy-heading h2, .journey-section h2, .stories-intro h2,
+  .faq-section h2, .contact-heading h2, .body-intro h2,
+  .detail-end h2, .article-page h1, .booking-intro h1,
+  .confirmation-page h1, .detail-hero h1, .not-found h1 {
+    font-size: clamp(38px, 10.5vw, 52px) !important;
+    line-height: 1.08 !important;
+    letter-spacing: -.035em !important;
+  }
+  .section-heading > p, .philosophy-copy > p, .treatment-info p,
+  .journey-steps p, .specialist-placeholder p, .journal-card p,
+  .faq-item p, .contact-row p, .detail-description, .article-body p,
+  .gallery-empty p { font-size: 16px !important; line-height: 1.65 !important; }
+  .treatment-info .eyebrow, .body-panel .eyebrow,
+  .specialist-placeholder .eyebrow, .journey-bottom > span,
+  .footer-top .eyebrow { font-size: 12px !important; letter-spacing: .06em !important; }
+  .treatment-info { right: 24px; }
+  .treatment-info h3 { font-size: clamp(30px, 8vw, 38px) !important; }
+  .treatment-card, .treatment-1, .treatment-2, .treatment-3 { min-height: 360px; height: auto; }
+  .treatment-card > img { position: absolute; inset: 0; }
+  .quiet-note, .body-disclaimer { font-size: 13px !important; line-height: 1.55; }
+  .values-inline span, .focus-tags > span { font-size: 13px !important; line-height: 1.4; }
+  .body-panel h3, .specialist-placeholder h3, .journal-card h3 { font-size: clamp(30px, 8vw, 40px) !important; }
+  .journey-steps { grid-template-columns: 1fr; gap: 22px; }
+  .journey-steps h3 { font-size: 30px !important; }
+  .faq-item > button { font-size: 16px !important; font-weight: 600; line-height: 1.5 !important; }
+  .faq-number { font-size: 12px !important; }
+  .contact-map span:not(.map-pin), .contact-map small { font-size: 12px !important; letter-spacing: .02em !important; }
+  .contact-phone { font-size: clamp(24px, 7vw, 31px) !important; overflow-wrap: anywhere; }
+
+  /* Body explorer */
+  .body-explorer .explorer-heading h2 { font-size: clamp(38px, 10vw, 50px) !important; line-height: 1.05 !important; }
+  .explorer-kicker, .explorer-overline, .explorer-panel-header {
+    font-size: 12px !important; letter-spacing: .06em !important; line-height: 1.5;
+  }
+  .explorer-stage-top, .explorer-stage-bottom { font-size: 12px !important; letter-spacing: 0 !important; color: #555; }
+  .explorer-stage-top span:last-child, .explorer-stage-bottom span:last-child { display: none; }
+  .explorer-point-name { font-size: 12px !important; letter-spacing: 0 !important; }
+  .explorer-controls { flex-wrap: wrap; }
+  .explorer-view-controls { max-width: 100%; }
+  .explorer-view-controls button { padding-inline: 8px !important; }
+  .explorer-zoom-value { min-width: 40px; font-size: 12px !important; }
+  .explorer-area-list button strong { font-size: 14px !important; line-height: 1.35; }
+  .explorer-area-list button span { font-size: 12px !important; color: #555; }
+  .explorer-assessment h3 { font-size: clamp(30px, 8vw, 38px) !important; }
+  .explorer-assessment legend { font-size: 14px !important; }
+  .explorer-assessment legend span { color: #555; }
+  .explorer-choice-row button { min-height: 40px; padding: 8px 11px; }
+  .explorer-assessment .explorer-disclaimer { font-size: 13px !important; line-height: 1.55 !important; }
+
+  /* Booking, details, forms and overlays */
+  .booking-options strong, .booking-summary strong { font-size: 16px !important; font-weight: 650; }
+  .booking-options small, .booking-summary > div > span { font-size: 13px !important; color: #555; }
+  .booking-progress > div:first-child, .booking-footnote,
+  .calendar-legend, .confirmation-card > .eyebrow {
+    font-size: 12px !important; letter-spacing: .02em !important; line-height: 1.5;
+  }
+  .booking-step > h2 { font-size: clamp(35px, 9vw, 45px) !important; }
+  .booking-step > p, .booking-notice { font-size: 16px !important; line-height: 1.6; color: #555; }
+  .booking-mode button, .time-grid button { font-size: 14px !important; }
+  .calendar-grid { gap: 2px; }
+  .calendar-grid > *, .calendar-weekday { font-size: 13px !important; }
+  .calendar-grid button { min-width: 0; }
+  .booking-summary > div { grid-template-columns: minmax(65px, .8fr) minmax(0, 1.2fr) auto; gap: 8px; }
+  .booking-summary button { font-size: 13px !important; }
+  .checkbox-label, .patient-form .checkbox-label { font-size: 14px !important; line-height: 1.5 !important; }
+  .status-badge { font-size: 12px !important; font-weight: 650; letter-spacing: 0; }
+  .focus-tags > span { overflow-wrap: anywhere; }
+  .article-page figcaption, .lightbox-caption p { font-size: 13px !important; letter-spacing: 0; }
+  .confirmation-card > div { font-size: 14px !important; line-height: 1.5; }
+  .modal-shell, .booking-workspace, .detail-body, .article-page { min-width: 0; }
+  .mobile-menu nav a { font-size: clamp(27px, 8vw, 35px) !important; }
+  .mobile-menu nav a > span, .mobile-menu > .modal-shell > p { font-size: 12px !important; letter-spacing: .04em !important; }
+  .chat-message { font-size: 16px !important; line-height: 1.55; }
+  .chat-prompts button, .chat-book, .concierge-heading h3 { font-size: 14px !important; }
+  .concierge-heading > div > span, .chat-disclaimer { font-size: 12px !important; line-height: 1.5 !important; }
+  .chat-input input { font-size: 16px !important; }
+  .concierge-launcher > span:nth-child(2) { font-size: 14px !important; font-weight: 650; }
+  .footer-top { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .footer-top > div > a:not(:first-child), .footer-top > div:nth-child(2) > a,
+  .footer-note a, .footer-bottom { font-size: 13px !important; line-height: 1.5; }
+  .footer-top > div { min-width: 0; }
+  .footer-top a, .footer-top p { overflow-wrap: anywhere; }
+  .footer-bottom > span:nth-child(2) { flex-wrap: wrap; gap: 10px 20px; }
+
+  /* About page */
+  .about-hero-inner h1, .about-values-heading h2, .about-clinic-copy h2 {
+    font-size: clamp(38px, 10vw, 50px) !important; line-height: 1.08 !important;
+    letter-spacing: -.035em !important;
+  }
+  .about-doctor-info h2 { font-size: clamp(34px, 9vw, 44px) !important; }
+  .about-doctor-bio, .about-hero-inner > p, .about-value-card p,
+  .about-clinic-copy p { font-size: 16px !important; line-height: 1.65 !important; }
+  .about-doctor-title { font-size: 14px !important; letter-spacing: 0; }
+  .about-qual-item strong { font-size: 15px !important; }
+  .about-qual-item span { font-size: 13px !important; color: #555; }
+  .about-contact-card strong { font-size: 13px !important; letter-spacing: .02em; }
+  .about-contact-card span { font-size: 14px !important; }
+  .about-value-card { padding: 30px 26px; }
+  .about-value-card h3 { font-size: 28px; }
+  .about-hero { gap: 25px; }
+
+  /* Clinic admin, including login and management tools. */
+  .admin-app { font-size: 14px !important; }
+  .admin-sidebar .brand small, .admin-login-story .brand small { display: none; }
+  .admin-sidebar .brand strong, .admin-login-story .brand strong { font-size: 12px !important; letter-spacing: .04em; }
+  .admin-sidebar nav > button { font-size: 14px !important; min-height: 44px; }
+  .admin-sidebar nav > button > b, .admin-workspace-label,
+  .admin-page-heading .eyebrow, .admin-stat > span,
+  .admin-stat > small, .admin-header > div:first-of-type > span,
+  .admin-footer, .admin-login-story > .eyebrow,
+  .admin-login-form .eyebrow {
+    font-size: 12px !important; letter-spacing: .05em !important;
+    line-height: 1.45; color: #626262;
+  }
+  .admin-workspace-label { color: #c8c8c8; }
+  .admin-header strong, .admin-user, .sidebar-bottom > a,
+  .sidebar-bottom > button { font-size: 13px !important; }
+  .admin-page-heading h1 { font-size: clamp(30px, 8vw, 38px) !important; }
+  .admin-page-heading { flex-wrap: wrap; }
+  .admin-stat > strong { font-size: 38px !important; }
+  .admin-panel h2, .integration-card h2 { font-size: 29px !important; }
+  .admin-table, .admin-table td, .admin-table th,
+  .appointment-information > p, .admin-alert,
+  .admin-unsaved, .collection-item-header strong,
+  .slot-list > div > strong, .admin-info p,
+  .admin-intro, .monitoring-health, .holiday-list > div,
+  .monitoring-list > div, .patient-history > div,
+  .patient-history span, .patient-notes small {
+    font-size: 14px !important; line-height: 1.5;
+  }
+  .admin-toolbar > select, .admin-unsaved > button,
+  .collection-item-header small, .upload-control,
+  .slot-list > div > div > span, .slot-list small,
+  .admin-pagination span, .admin-document-actions .text-link,
+  .admin-pagination .text-link { font-size: 13px !important; line-height: 1.45; }
+  .admin-login-story h1 { font-size: clamp(40px, 11vw, 54px) !important; }
+  .admin-login-form h2 { font-size: 38px !important; }
+  .admin-login-form .admin-login-privacy { font-size: 13px !important; line-height: 1.5 !important; }
+  .admin-stat-grid, .monitoring-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-stat { min-width: 0; }
+  .admin-stat > span { flex-wrap: wrap; }
+  .analytics-chart > div > span { font-size: 12px !important; color: #555; }
+  .admin-table { min-width: 0; }
+  .admin-content, .admin-panel { min-width: 0; }
+  .integration-card code { font-size: 12px !important; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 380px) {
+  .site-header.site-header--apex { padding-inline: 12px; }
+  .hero--apex h1.apex-headline { font-size: clamp(27px, 8.4vw, 32px) !important; }
+  .hero--apex .apex-actions { align-items: flex-start; flex-direction: column; }
+  .hero--apex .apex-primary { width: 100%; }
+  .gallery-grid, .footer-top, .admin-stat-grid, .monitoring-grid { grid-template-columns: 1fr; }
+  .gallery-item-0, .gallery-item-1, .gallery-item-2 { grid-column: auto; }
+  .explorer-area-list { grid-template-columns: 1fr; }
+  .explorer-area-list button:nth-child(even) { padding-left: 0; }
+  .explorer-stage-top, .explorer-stage-bottom { left: 12px; right: 12px; }
+  .booking-summary > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .booking-summary > div > span { grid-column: 1 / -1; }
+}

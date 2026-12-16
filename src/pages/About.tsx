@@ -7,6 +7,7 @@ const qualifications = [
   { code: 'MPT', label: 'Master of Physiotherapy' },
   { code: 'CCT', label: 'Certified Clinical Therapist' },
   { code: 'CDNT', label: 'Certified Dry Needling Therapist' },
+  { code: 'CUPPING', label: 'Certified Cupping Therapy' },
 ];
 
 const values = [
@@ -59,18 +60,25 @@ export default function About() {
       {/* ── Doctor Profile ── */}
       <section className="about-doctor section">
         <div className="about-doctor-card">
-          <div className="about-doctor-badge">
-            <img src="/images/logo.png" alt="MS Physio Hub logo" />
+          <div className="about-doctor-portrait">
+            <img
+              src="/images/founder-mohd-sadiq.png"
+              alt="Dr. Mohd Sadiq (PT), founder and lead physiotherapist at MS Physio Hub"
+              width="337"
+              height="642"
+              loading="lazy"
+              decoding="async"
+            />
           </div>
           <div className="about-doctor-info">
-            <span className="eyebrow">LEAD PHYSIOTHERAPIST</span>
+            <span className="eyebrow">FOUNDER &amp; LEAD PHYSIOTHERAPIST</span>
             <h2>Dr. Mohd Sadiq <em>(PT)</em></h2>
             <p className="about-doctor-title">Physiotherapist &amp; Rehabilitation Specialist</p>
             <p className="about-doctor-bio">
               Dr. Mohd Sadiq is a highly qualified physiotherapist with both bachelor's and
               master's degrees in physiotherapy, complemented by advanced certifications in
-              clinical therapy and dry needling. He combines rigorous clinical training with a
-              genuinely compassionate approach — listening carefully, diagnosing precisely, and
+              clinical therapy, dry needling and cupping therapy. He combines rigorous clinical
+              training with a compassionate approach — listening carefully, diagnosing precisely, and
               designing rehabilitation programmes that fit each patient's life.
             </p>
 

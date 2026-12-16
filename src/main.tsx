@@ -7,6 +7,7 @@ import { SiteHeader, SiteFooter, Concierge } from './shell';
 import Home from './pages/Home';
 import './styles.css';
 import './apex.css';
+import './mobile-typography.css';
 const Booking = lazy(() => import('./pages/Booking'));
 const Admin = lazy(() => import('./pages/Admin'));
 const Detail = lazy(() => import('./pages/Detail'));
