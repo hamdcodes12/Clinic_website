@@ -70,11 +70,18 @@ export function createApp(db: Database, production = false) {
   app.use('/api', (req, res, next) => {
     if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
       const origin = req.get('origin');
-      const expected = process.env.SITE_URL || `${req.protocol}://${req.get('host')}`;
-      if (
-        (origin && origin !== new URL(expected).origin) ||
-        req.get('sec-fetch-site') === 'cross-site'
-      ) {
+      let sameOrigin = !origin;
+      if (origin) {
+        try {
+          // SITE_URL is a canonical/SEO setting and can differ from a custom domain.
+          // Compare with the host the browser actually requested instead.
+          const scheme = production ? 'https' : req.protocol;
+          sameOrigin = origin === new URL(`${scheme}://${req.get('host')}`).origin;
+        } catch {
+          sameOrigin = false;
+        }
+      }
+      if (!sameOrigin || req.get('sec-fetch-site') === 'cross-site') {
         res.status(403).json({ error: 'Cross-site request denied.' });
         return;
       }

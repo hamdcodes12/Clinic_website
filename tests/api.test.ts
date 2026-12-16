@@ -2,6 +2,7 @@ import { before, after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
+import { request as httpRequest } from 'node:http';
 import { openDatabase, type Database } from '../server/db.js';
 import { createApp } from '../server/app.js';
 import { isFuture } from '../shared/validation.js';
@@ -111,6 +112,41 @@ test('existing email sign-in remains available', async () => {
     email: 'test@example.com', password: 'integration-test-password-2026',
   });
   assert.equal(result.response.status, 200);
+});
+test('production login accepts its custom domain even when SITE_URL is the Render domain', async () => {
+  const previousSiteUrl = process.env.SITE_URL;
+  process.env.SITE_URL = 'https://clinic.onrender.com';
+  const productionApp = createApp(db, true);
+  const productionServer = await new Promise<Server>((resolve) => {
+    const instance = productionApp.listen(0, '127.0.0.1', () => resolve(instance));
+  });
+  const url = `http://127.0.0.1:${(productionServer.address() as any).port}/api/auth/login`;
+  const login = (origin: string, fetchSite = 'same-origin') =>
+    new Promise<number>((resolve, reject) => {
+      const request = httpRequest(url, {
+        method: 'POST',
+        headers: {
+          Host: 'msphysiohub.in',
+          Origin: origin,
+          'Sec-Fetch-Site': fetchSite,
+          'Content-Type': 'application/json',
+        },
+      }, (response) => {
+        response.resume();
+        response.on('end', () => resolve(response.statusCode || 0));
+      });
+      request.on('error', reject);
+      request.end(JSON.stringify({ username: 'testadmin', password: 'integration-test-password-2026' }));
+    });
+  try {
+    assert.equal(await login('https://msphysiohub.in'), 200);
+    assert.equal(await login('https://unrelated.example'), 403);
+    assert.equal(await login('https://msphysiohub.in', 'cross-site'), 403);
+  } finally {
+    await new Promise<void>((resolve) => productionServer.close(() => resolve()));
+    if (previousSiteUrl === undefined) delete process.env.SITE_URL;
+    else process.env.SITE_URL = previousSiteUrl;
+  }
 });
 test('admin uploads are optimized and served from the database', async () => {
   const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: '#666666' } })
